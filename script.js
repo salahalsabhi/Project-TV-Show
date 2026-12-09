@@ -1,32 +1,92 @@
-//You can edit ALL of the code here
+// You can edit ALL of the code here
 function setup() {
   const allEpisodes = getAllEpisodes();
   makePageForEpisodes(allEpisodes);
 }
 
 function pad(num) {
-  // this will pad to two digits
+  // Adds a leading zero to single-digit numbers.
   return String(num).padStart(2, "0");
 }
 
 function episodeCode(episode) {
-  // this will give the episode and season the format
+  // Creates a consistent episode code, e.g. S01E02.
   return `S${pad(episode.season)}E${pad(episode.number)}`;
 }
 
+// Separates episode card creation so it can be reused
+// when displaying all episodes or filtered search results.
+function displayEpisodes(episodeList, list) {
+  episodeList.forEach((episode) => {
+    const card = document.createElement("article");
+    card.className = "episode-card";
+
+    const title = document.createElement("h2");
+    title.textContent = `${episode.name} — ${episodeCode(episode)}`;
+    card.appendChild(title);
+
+    if (episode.image && episode.image.medium) {
+      const img = document.createElement("img");
+      img.src = episode.image.medium;
+      img.alt = episode.name;
+      card.appendChild(img);
+    }
+
+    const summary = document.createElement("div");
+    summary.className = "summary";
+    // Summary from the API already contains HTML tags like <p>.
+    summary.innerHTML = episode.summary || "";
+    card.appendChild(summary);
+
+    const link = document.createElement("a");
+    link.href = episode.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "View on TVMaze";
+    card.appendChild(link);
+
+    list.appendChild(card);
+  });
+}
+
+// Filters episodes using both the dropdown selection
+// and search text, so both controls work together.
+function filterEpisodes(episodeList, selectedFilm, searchTerm) {
+  return episodeList.filter(function (episode) {
+    // Check if the episode matches the dropdown selection.
+    const matchesDropdown =
+      selectedFilm === "all" || episode.name === selectedFilm;
+
+    // Check if the episode matches the search text.
+    const matchesSearch =
+      episode.name.toLowerCase().includes(searchTerm) ||
+      (episode.summary || "").toLowerCase().includes(searchTerm);
+
+    // Display an episode only when both conditions match.
+    return matchesDropdown && matchesSearch;
+  });
+}
+
 function makePageForEpisodes(episodeList) {
-  const rootElement = document.getElementById("root"); // I have improved the name rootElem
+  const rootElement = document.getElementById("root");
   rootElement.innerHTML = "";
 
   const heading = document.createElement("h1");
   heading.textContent = "TV Show Episodes";
   rootElement.appendChild(heading);
 
-  // creating the dropdwon element
+  // Creates a search box for finding episodes by name or summary.
+  const searchInput = document.createElement("input");
+  searchInput.type = "text";
+  searchInput.id = "search-input";
+  searchInput.placeholder = "Search episodes...";
+  rootElement.appendChild(searchInput);
+
+  // Creates a dropdown for selecting an individual episode or all episodes.
   const episodeSelect = document.createElement("select");
   episodeSelect.id = "episode-select";
   rootElement.appendChild(episodeSelect);
-  // creating the option element
+
   const episodeOption = document.createElement("option");
   episodeOption.className = "episode-option";
   episodeOption.value = "all";
@@ -40,57 +100,48 @@ function makePageForEpisodes(episodeList) {
     episodeSelect.appendChild(option);
   });
 
+  // Displays the number of matching episodes out of the total.
   const count = document.createElement("p");
-  count.textContent = `Displaying ${episodeList.length} episode(s)`;
+  count.textContent = `Displaying ${episodeList.length} of ${episodeList.length} episodes`;
   rootElement.appendChild(count);
 
   const list = document.createElement("section");
   list.className = "episodes";
 
-  episodeList.forEach((episode) => {
-    // this will create the option for all episodes
-    const card = document.createElement("article");
-    card.className = "episode-card";
-
-    const title = document.createElement("h2");
-    title.textContent = `${episode.name} — ${episodeCode(episode)}`;
-    card.appendChild(title);
-
-    if (episode.image && episode.image.medium) {
-      // incase the episode.image is null or undefined
-      const img = document.createElement("img");
-      img.src = episode.image.medium;
-      img.alt = episode.name;
-      card.appendChild(img);
-    }
-
-    const summary = document.createElement("div");
-    summary.className = "summary";
-    // summary from the API already contains HTML tags like <p>
-    summary.innerHTML = episode.summary || ""; // incase summary is null we append empty string
-    card.appendChild(summary);
-
-    const link = document.createElement("a");
-    link.href = episode.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "View on TVMaze";
-    card.appendChild(link);
-
-    list.appendChild(card);
-  });
-
-  // creating an eventlistner when a user selects an option
-
+  // Updates the displayed episodes when the dropdown selection changes.
   episodeSelect.addEventListener("change", function () {
     const selectedFilm = episodeSelect.value;
-    rootElement.innerHTML = ""; // first we clear the page
-    if (selectedFilm === "all") {
-    } else {
-      const film = episodeList.find(function (episode) {
-        return episode.title === selectedFilm;
-      });
-    }
+    const searchTerm = searchInput.value.toLowerCase().trim();
+
+    const filteredEpisodes = filterEpisodes(
+      episodeList,
+      selectedFilm,
+      searchTerm,
+    );
+
+    list.innerHTML = "";
+
+    count.textContent = `Displaying ${filteredEpisodes.length} of ${episodeList.length} episodes`;
+
+    displayEpisodes(filteredEpisodes, list);
+  });
+
+  // Updates the displayed episodes as the user types in the search box.
+  searchInput.addEventListener("input", function () {
+    const searchTerm = searchInput.value.toLowerCase().trim();
+    const selectedFilm = episodeSelect.value;
+
+    const filteredEpisodes = filterEpisodes(
+      episodeList,
+      selectedFilm,
+      searchTerm,
+    );
+
+    list.innerHTML = "";
+
+    count.textContent = `Displaying ${filteredEpisodes.length} of ${episodeList.length} episodes`;
+
+    displayEpisodes(filteredEpisodes, list);
   });
 
   rootElement.appendChild(list);
@@ -99,6 +150,10 @@ function makePageForEpisodes(episodeList) {
   credit.innerHTML =
     'Data from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVMaze.com</a>';
   rootElement.appendChild(credit);
+
+  // Displays all episodes when the page first loads.
+  displayEpisodes(episodeList, list);
 }
 
+// Runs setup() after the page has finished loading.
 window.onload = setup;
