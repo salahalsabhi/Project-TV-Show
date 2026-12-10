@@ -1,7 +1,21 @@
 // You can edit ALL of the code here
-function setup() {
-  const allEpisodes = getAllEpisodes();
-  makePageForEpisodes(allEpisodes);
+const rootElement = document.getElementById("root");
+async function setup() {
+  rootElement.textContent = "Loading episodes...";
+
+  try {
+    const response = await fetch("https://api.tvmaze.com/shows/82/episodes");
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch episodes");
+    }
+
+    const allEpisodes = await response.json();
+    makePageForEpisodes(allEpisodes);
+
+  } catch (error) {
+    rootElement.textContent = "Failed to load episodes. Please try again later.";
+  }
 }
 
 function pad(num) {
@@ -68,9 +82,7 @@ function filterEpisodes(episodeList, selectedFilm, searchTerm) {
 }
 
 function makePageForEpisodes(episodeList) {
-  const rootElement = document.getElementById("root");
   rootElement.innerHTML = "";
-
   const heading = document.createElement("h1");
   heading.textContent = "TV Show Episodes";
   rootElement.appendChild(heading);
